@@ -10,6 +10,7 @@
 //   MAX_BUFFER     单连接缓冲上限字节，默认 4194304
 //   ALLOW_PRIVATE  =1 时允许连接内网地址（默认拦截）
 //   PROBE          =0 关闭优选节点探活排序（默认开）
+//   ALT_PORTS      逗号分隔的非标 TLS 端口（如 2053），优选节点额外生成该端口变体
 //   优选相关沿用 CFnew 变量名，见 preferred.js
 // 订阅：https://<域名>/<UUID>/sub ，加 ?target=clash 或 ?target=singbox 换格式。
 const http = require('http');
@@ -226,6 +227,28 @@ async function probeNodes(nodes) {
   return alive.length ? alive : nodes; // 全挂保留原样
 }
 
+// ---------- ALT_PORTS：优选节点非标端口变体 ----------
+// 电信 2053 / 移动 2096 / 联通 8443 等非标端口晚高峰往往比 443 稳。
+// 只对优选的 443 TLS 节点生成；原生地址与 EXTRA_LINKS 聚合节点不加。
+function parseAltPorts(text) {
+  const ports = [];
+  for (const s of String(text || '').split(/[,\s]+/)) {
+    const p = Number(s);
+    if (Number.isInteger(p) && p > 0 && p < 65536 && p !== 443 && !ports.includes(p)) ports.push(p);
+  }
+  return ports;
+}
+function expandAltPorts(nodes, ports) {
+  if (!ports.length) return nodes;
+  const out = [];
+  for (const n of nodes) {
+    out.push(n);
+    if (n.native || n.rawLink || n.port !== 443 || !n.tls) continue;
+    for (const p of ports) out.push({ ...n, name: `${n.name}-${p}`, port: p, tls: true });
+  }
+  return out;
+}
+
 // ---------- HTTP ----------
 function requestHost(req) {
   if (process.env.SUB_HOST) return process.env.SUB_HOST.trim();
@@ -267,6 +290,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === `/${UUID}/sub`) {
     let nodes = await probeNodes(await buildNodes(host));
+    nodes = expandAltPorts(nodes, parseAltPorts(process.env.ALT_PORTS));
     nodes = [...nodes, ...parseExtraLinks(process.env.EXTRA_LINKS)];
     // 名字去重，避免分组引用冲突
     const seen = new Set();
@@ -429,4 +453,4 @@ if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => console.log(`listening on ${PORT}, ws ${WS_PATH}`));
 }
 
-module.exports = { parseHeader, isPrivateIP, parseExtraLinks, clashConfig, singboxConfig, vlessLink, probeNodes, server, stats, _setDgramFactory: (f) => { dgramFactory = f; } };
+module.exports = { parseHeader, isPrivateIP, parseExtraLinks, parseAltPorts, expandAltPorts, clashConfig, singboxConfig, vlessLink, probeNodes, server, stats, _setDgramFactory: (f) => { dgramFactory = f; } };

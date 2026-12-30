@@ -188,7 +188,7 @@ function expand(items, cfg, name, out, seen) {
       const key = `${host.toLowerCase()}|${v.port}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ name: name(item), server: host, port: v.port, tls: v.tls });
+      out.push({ name: name(item), server: host, port: v.port, tls: v.tls, ...(item.native ? { native: true } : {}) });
     }
   }
 }
