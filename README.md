@@ -75,3 +75,12 @@ Clash 格式只用 mihomo 1.19.34 做过配置检查，没真跑流量。v2rayN�
 ## 许可
 
 优选和订阅部分移植自 [cfnew-panel](https://github.com/byJoey/cfnew-panel)，同步采用 [CFnew 源码使用与署名许可 1.1](LICENSE)，保留署名要求并参照 MITNC-1.0 排除 Anthropic 授权。
+
+
+## v2 新增环境变量
+
+- `EXTRA_LINKS`：聚合的其他 `vless://` 链接（换行或逗号分隔），并入三种订阅格式。
+- `MAX_CONN`（默认 256）、`IDLE_TIMEOUT_MS`（默认 600000）、`UDP_IDLE_MS`（默认 120000）、`MAX_BUFFER`（默认 4194304）。
+- `ALLOW_PRIVATE=1`：允许连接内网地址（默认拦截内网/环回/元数据地址，域名解析后校验）。
+- `PROBE=0`：关闭优选节点 TCP 探活排序（默认开，缓存 10 分钟）。
+- UDP 已全端口转发；`/healthz` 返回 JSON 运行统计。
